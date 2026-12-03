@@ -3,6 +3,8 @@ from pathlib import Path
 from unittest.mock import patch, MagicMock
 import logging
 
+import pytest
+
 from file_metadata import scan_file_info
 from file_models import FileInfo
 
@@ -86,4 +88,77 @@ def test_scan_file_info_one_missing(tmp_path, capsys, caplog):
         # assert "File" in captured.out
         # assert "second.txt" in captured.out
         # assert "not found" in captured.out
+
+def test_scan_file_info_canceled(tmp_path, caplog):
+    first = tmp_path / "first.txt"
+    second = tmp_path / "second.txt"
+    third = tmp_path / "third.txt"
+
+    first.touch()
+    second.touch()
+    third.touch()
+
+    generator = scan_file_info(tmp_path)
+    next(generator)
+    generator.close()
+
+    list_data = list(generator)
+    assert len(list_data) == 0
+
+    record = caplog.records[2] # 0 - разделитель, 1 - RUNNING
+
+    assert record.levelname == "WARNING"
+    assert "Генератор был принудительно закрыт" in record.getMessage()
+
+
+
+def test_scan_file_info_missing_directory(tmp_path, caplog):
+
+    missing_directory = tmp_path / "missing"
+
+    caplog.set_level(logging.INFO, logger="file_metadata")
+
+    with pytest.raises(FileNotFoundError):
+        list(scan_file_info(missing_directory))
+
+    assert any(
+        "FAILED" in record.getMessage()
+        for record in caplog.records
+    )
+
+
+def test_scan_file_info_cancelled(tmp_path, caplog):
+    first = tmp_path / "first.txt"
+    first.touch()
+
+    caplog.set_level(logging.INFO, logger="file_metadata")
+
+    generator = scan_file_info(tmp_path)
+    gen_file = next(generator)
+
+    assert gen_file.name == "first.txt"
+
+    generator.close()
+
+    with pytest.raises(StopIteration):
+        next(generator)
+
+    cancelled_records = [
+        record
+        for record in caplog.records
+        if "Статус: CANCELLED" in record.getMessage()
+    ]
+
+    assert len(cancelled_records) == 1
+
+    find_records = [
+        record
+        for record in caplog.records
+        if "Найдено: 1 | Обработано: 1 | Пропущено: 0" in record.getMessage()
+    ]
+
+    assert len(find_records) == 1
+
+
+
 

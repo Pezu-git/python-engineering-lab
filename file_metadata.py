@@ -20,15 +20,15 @@ def scan_file_info(
 ) -> Iterator[FileInfo]:
     """Получает список файлов и метаданные по каждому"""
     logger_sep.info("=" * 100)
-
     files_found_count = 0
     files_processed_count = 0
     files_skipped_count = 0
+    process_status = 'RUNNING'
+
+    logger.info(process_status)
     try:
-        logger.info("Сканирование началось")
         for file in scan_files(directory, extensions):
             files_found_count += 1
-
             try:
                 file_info = get_file_info(file)
             except FileNotFoundError:
@@ -38,15 +38,25 @@ def scan_file_info(
 
             files_processed_count += 1
             yield file_info
-    finally:
-        logger.info(f"Сканирование завершено.")
+        process_status = 'COMPLETED'
 
-    logger.info(
-        "Найдено: %s | Обработано: %s | Пропущено: %s",
-        files_found_count,
-        files_processed_count,
-        files_skipped_count
-    )
+    except GeneratorExit:
+        process_status = 'CANCELLED'
+        logger.warning("Генератор был принудительно закрыт")
+        raise
+
+
+    except Exception:
+        process_status = "FAILED"
+        logger.exception("Сканирование завершилось ошибкой")
+        raise
+
+    finally:
+        logger.info(f"Статус: {process_status}")
+        logger.info(
+            "Найдено: %s | Обработано: %s | Пропущено: %s",
+            files_found_count, files_processed_count, files_skipped_count
+        )
 
 
 
@@ -77,15 +87,17 @@ def get_file_info(path: Path) -> FileInfo:
     )
 
 
-directory = Path("C://Users/coder/PycharmProjects/python-engineering-lab/testss")
-files = scan_file_info(directory, {".py", ".txt"})
+# directory = Path("C://Users/coder/PycharmProjects/python-engineering-lab/testsы")
+# files = scan_file_info(directory, {".py", ".txt"})
+#
+# print(next(files))
 
 
-try:
-    for f in files:
-        print(f.name)
-except FileNotFoundError as e:
-    logger.error(e)
+# try:
+#     for f in files:
+#         print(f.name)
+# except Exception as e:
+#     logger.error(e)
 
 
 
