@@ -163,3 +163,45 @@ WHERE size > avg_size;
 
 ANALYZE scanned_files;
 
+
+SELECT
+    table_name
+FROM information_schema.tables
+WHERE table_schema = 'public'
+ORDER BY table_name;
+
+INSERT INTO scan_runs (started_at, finished_at, status)
+VALUES
+    ('2026-12-15 10:00:00+03', '2026-12-15 10:05:00+03', 'COMPLETED'),
+    ('2026-12-16 11:00:00+03', '2026-12-16 11:03:00+03', 'COMPLETED'),
+    ('2026-12-17 12:00:00+03', '2026-12-17 12:01:00+03', 'FAILED'),
+    ('2026-12-18 13:00:00+03', '2026-12-18 13:02:00+03', 'CANCELLED'),
+    (CURRENT_TIMESTAMP, NULL, 'RUNNING')
+RETURNING *;
+
+
+INSERT INTO scanned_files (scan_id, path, size, modified_at)
+VALUES
+    (1, 'C:\Projects\report.txt', 2048, CURRENT_TIMESTAMP),
+    (1, 'C:\Projects\main.py', 4096, CURRENT_TIMESTAMP),
+    (1, 'C:\Projects\config.json', 512, CURRENT_TIMESTAMP),
+    (1, 'C:\Projects\readme.md', 1024, CURRENT_TIMESTAMP),
+
+    (2, 'C:\Projects\report.txt', 3072, CURRENT_TIMESTAMP),
+    (2, 'C:\Projects\main.py', 8192, CURRENT_TIMESTAMP),
+    (2, 'C:\Projects\config.json', 512, CURRENT_TIMESTAMP),
+
+    (3, 'C:\Projects\error.log', 16384, CURRENT_TIMESTAMP),
+
+    (5, 'C:\Projects\temp.txt', 256, CURRENT_TIMESTAMP)
+RETURNING *;
+
+SELECT
+    sr.id,
+    sr.status,
+    COUNT(sf.id) AS files_count,
+    COALESCE(SUM(sf.size), 0) AS total_size
+FROM scan_runs sr
+LEFT JOIN scanned_files sf ON sr.id = sf.scan_id
+GROUP BY sr.id, sr.status
+ORDER BY sr.id;
